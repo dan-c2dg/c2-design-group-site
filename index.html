@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<base href="https://dan-c2dg.github.io/c2-design-group-site/">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>C2 Design Group | Branding, Digital Media, Photography & Videography</title>
@@ -835,7 +836,7 @@ function updateHero(){
     heroModel.position.y = Math.sin(p*Math.PI)*.28;
     // V33: bring desktop C2 icon back inside the right edge of the Wix navigation rail.
     // Keep tablet/mobile composition and existing animation unchanged.
-    heroModel.position.x = innerWidth > 1024 ? 1.45 : 0;
+    heroModel.position.x = innerWidth > 1024 ? 1.20 : innerWidth > 760 ? -0.20 : 0;
   }
   document.querySelector('#scrollProgress').style.width=(p*100)+'%';
 }
@@ -1158,17 +1159,17 @@ const nav=document.querySelector('.site-nav'),navToggle=document.querySelector('
 function updateNavOffset(){const h=nav?.getBoundingClientRect().height||70;document.documentElement.style.setProperty('--nav-offset',`${h}px`)}
 updateNavOffset();addEventListener('resize',updateNavOffset);
 function navigateToHash(hash){const target=document.querySelector(hash);if(!target)return;const navH=nav?.getBoundingClientRect().height||70;const top=target.getBoundingClientRect().top+scrollY;document.documentElement.style.scrollSnapType='none';window.scrollTo({top,behavior:'smooth'});setTimeout(()=>{document.documentElement.style.scrollSnapType=innerWidth>760?'y proximity':'none'},700)}
-document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const hash=a.getAttribute('href');if(hash==='#')return;e.preventDefault();if(hash==='#contact'){window.parent.postMessage({channel:'c2dg-animation-v1',type:'CONTACT'},'*');navLinks?.classList.remove('is-open');navWork?.classList.remove('is-open');nav?.classList.remove('nav-expanded');navToggle?.setAttribute('aria-expanded','false');return;}navigateToHash(hash);history.pushState(null,'',hash);navLinks?.classList.remove('is-open');navWork?.classList.remove('is-open');nav?.classList.remove('nav-expanded');navToggle?.setAttribute('aria-expanded','false')}));
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const hash=a.getAttribute('href');if(hash==='#')return;e.preventDefault();if(hash==='#contact'){window.parent.postMessage({channel:'c2dg-animation-v1',type:'CONTACT'},'*');navLinks?.classList.remove('is-open');navWork?.classList.remove('is-open');nav?.classList.remove('nav-expanded');navToggle?.setAttribute('aria-expanded','false');return;}navigateToHash(hash);history.pushState(null,'',location.pathname+location.search+hash);navLinks?.classList.remove('is-open');navWork?.classList.remove('is-open');nav?.classList.remove('nav-expanded');navToggle?.setAttribute('aria-expanded','false')}));
 navToggle?.addEventListener('click',()=>{const open=navLinks.classList.toggle('is-open');navToggle.setAttribute('aria-expanded',String(open))});
 navWork?.addEventListener('mouseenter',()=>{navWork.querySelector('.work-menu')?.classList.remove('is-fading')});
 /* submenu labels can land on the same photography section and open the relevant gallery */
-document.querySelectorAll('.work-submenu-list a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const map={'#photography-architecture':'architecture','#photography-aerials':'aerials','#photography-people':'people','#photography-events-products':'events'};navigateToHash('#photography');history.pushState(null,'','#photography');setTimeout(()=>openGallery(map[a.getAttribute('href')]),650)}));
+document.querySelectorAll('.work-submenu-list a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const map={'#photography-architecture':'architecture','#photography-aerials':'aerials','#photography-people':'people','#photography-events-products':'events'};navigateToHash('#photography');history.pushState(null,'',location.pathname+location.search+'#photography');setTimeout(()=>openGallery(map[a.getAttribute('href')]),650)}));
 window.addEventListener('load',()=>{updateNavOffset();if(location.hash&&location.hash!=='#contact'){setTimeout(()=>navigateToHash(location.hash),80)}});
 
 /* Wix native navigation bridge: section links reach this nested iframe through the Wix HTML wrapper. */
-const c2SectionIds=new Set(['hero','our-work','branding','design-flipbook','photography','videography','our-story','our-mission']);
+const c2SectionIds=new Set(['hero','our-work','branding','design-flipbook','drone','photography','videography','our-story','our-mission']);
 window.addEventListener('message',event=>{
-  if(event.origin!==window.location.origin && event.origin!=='https://creative-c2dg.wixstudio.com')return;
+  if(event.source!==window.parent)return; // Direct wrapper validates the Wix origin.
   const d=event.data;
   if(!d||d.channel!=='c2dg-animation-v1')return;
   if(d.type==='SCROLL_TO' && typeof d.section==='string'){
@@ -1180,34 +1181,87 @@ window.addEventListener('message',event=>{
 });
 window.addEventListener('load',()=>window.parent.postMessage({channel:'c2dg-animation-v1',type:'READY'},'*'));
 
-/* V27: hand off downward wheel/touch scrolling at the actual iframe bottom.
-   No preventDefault: internal scrolling and all animations remain native. */
+/* V29 sandbox: prepare Our Mission before returning; snap outer Wix before release. */
 (()=>{
  const channel='c2dg-animation-v1';
- let lastHandoff=0, touchStartY=null;
- const atBottom=()=>{
-   const root=document.scrollingElement||document.documentElement;
-   return root.scrollTop+root.clientHeight>=root.scrollHeight-8;
- };
+ let locked=false,lastHandoff=0,lastReturn=0,touch=null;
+ const root=document.scrollingElement||document.documentElement;
+ const send=(type,extra={})=>window.parent.postMessage({channel,type,...extra},'*');
+ const atBottom=()=>root.scrollTop+root.clientHeight>=root.scrollHeight-8;
+ const galleryOpen=()=>!!document.querySelector('.photo-lightbox.is-open');
+ let savedOverflow='',savedSnap='',savedBehavior='';
+ function lock(){
+   if(locked)return;
+   locked=true;
+   savedOverflow=root.style.overflowY;
+   savedSnap=root.style.scrollSnapType;
+   savedBehavior=root.style.scrollBehavior;
+   root.style.overflowY='hidden';
+   root.style.scrollSnapType='none';
+   root.style.scrollBehavior='auto';
+ }
+ function positionMission(){
+   const mission=document.getElementById('our-mission');
+   if(mission)window.scrollTo({top:mission.getBoundingClientRect().top+window.scrollY,behavior:'instant'});
+ }
+ function unlock(){
+   if(!locked)return;
+   locked=false;
+   root.style.overflowY=savedOverflow;
+   root.style.scrollSnapType=savedSnap;
+   root.style.scrollBehavior=savedBehavior;
+ }
+ function requestReturn(){
+   const now=performance.now();
+   if(now-lastReturn<300)return;
+   lastReturn=now;send('RETURN_REQUEST');
+ }
  function handoff(){
    const now=performance.now();
-   if(!atBottom()||now-lastHandoff<1400)return;
-   if(document.querySelector('.photo-lightbox.is-open'))return;
-   lastHandoff=now;
-   window.parent.postMessage({channel,type:'SCROLL_HANDOFF',direction:'down'},'*');
+   if(locked||!atBottom()||now-lastHandoff<1400||galleryOpen())return;
+   lastHandoff=now;send('SCROLL_HANDOFF',{direction:'down'});
  }
- addEventListener('wheel',event=>{
-   if(event.deltaY>4 && !event.ctrlKey)handoff();
+ addEventListener('message',e=>{
+   if(e.source!==window.parent||e.data?.channel!==channel)return;
+   const d=e.data;
+   if(d.type==='CONTACT_LOCK'){
+     lock();
+     positionMission();
+   }
+   if(d.type==='RETURN_PREPARE'){
+     lock();
+     positionMission();
+     requestAnimationFrame(()=>{positionMission();send('RETURN_READY',{requestId:d.requestId});});
+   }
+   if(d.type==='RETURN_RELEASE')unlock();
+ });
+ document.documentElement.addEventListener('pointerenter',e=>{if(locked&&e.pointerType==='mouse')requestReturn();});
+ addEventListener('wheel',e=>{
+   if(e.ctrlKey||galleryOpen()||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+   if(locked){
+     if(e.deltaY<0){if(e.cancelable)e.preventDefault();requestReturn();}
+     return;
+   }
+   if(e.deltaY>4)handoff();
+ },{passive:false});
+ addEventListener('touchstart',e=>{
+   touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
  },{passive:true});
- addEventListener('touchstart',event=>{
-   touchStartY=event.touches.length===1?event.touches[0].clientY:null;
+ addEventListener('touchmove',e=>{
+   if(!locked||!touch||e.touches.length!==1||galleryOpen())return;
+   const dx=e.touches[0].clientX-touch.x,dy=e.touches[0].clientY-touch.y;
+   if(dy>12&&dy>Math.abs(dx)){if(e.cancelable)e.preventDefault();requestReturn();}
+ },{passive:false});
+ addEventListener('touchend',e=>{
+   if(!touch||!e.changedTouches.length)return;
+   const dy=touch.y-e.changedTouches[0].clientY;
+   const dx=touch.x-e.changedTouches[0].clientX;
+   touch=null;
+   if(Math.abs(dy)<=Math.abs(dx))return;
+   if(locked&&dy< -35)requestReturn();
+   else if(dy>35)handoff();
  },{passive:true});
- addEventListener('touchend',event=>{
-   if(touchStartY===null||!event.changedTouches.length)return;
-   const dy=touchStartY-event.changedTouches[0].clientY;
-   touchStartY=null;
-   if(dy>35)handoff();
- },{passive:true});
+ addEventListener('touchcancel',()=>{touch=null;},{passive:true});
 })();
 
 /* Videography background video: mobile loads ONLY on deliberate user play. */

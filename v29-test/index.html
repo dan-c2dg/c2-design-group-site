@@ -836,7 +836,7 @@ function updateHero(){
     heroModel.position.y = Math.sin(p*Math.PI)*.28;
     // V33: bring desktop C2 icon back inside the right edge of the Wix navigation rail.
     // Keep tablet/mobile composition and existing animation unchanged.
-    heroModel.position.x = innerWidth > 1024 ? 1.25 : 0;
+    heroModel.position.x = innerWidth > 1024 ? 1.20 : innerWidth > 760 ? -0.20 : 0;
   }
   document.querySelector('#scrollProgress').style.width=(p*100)+'%';
 }
